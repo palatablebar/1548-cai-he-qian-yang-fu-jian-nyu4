@@ -49,3 +49,16 @@ def test_numeric_lower_bound_is_inclusive():
     assert number('4','quantity',4,10,integral=True) == 4
     with pytest.raises(ValueError, match='WHOLE_REQUIRED'):
         number('4.1','quantity',4,10,integral=True)
+
+
+def test_identity_fields_are_optional_and_normalized(observation):
+    row = read_assay({**observation, 'order_id': '　ORD-１ ', 'plate_id': ' PLT-2 '})
+    assert (row.order_id, row.plate_id) == ('ORD-1', 'PLT-2') and row.identified()
+    bare = read_assay({**observation, 'order_id': '', 'plate_id': None})
+    assert bare.order_id is None and bare.plate_id is None and not bare.identified()
+
+
+def test_invalid_identity_text_is_isolated(observation):
+    for field in ('order_id', 'plate_id'):
+        report = load_samples([{**observation, field: 9}], 96)
+        assert report.issues[0].code == 'TEXT_INVALID' and len(report.entries) == 0

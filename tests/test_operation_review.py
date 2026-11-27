@@ -43,13 +43,14 @@ def test_work_order_types_keep_scope_and_valid_costs():
     total = 0
     by_state = Counter(work['state'] for work in info['rows'])
     assert set(by_state) <= {'已分派','候补','暂停','人工判读','观察'}
+    balance = next(item['value'] for item in info['metrics'] if item['label'] == '额度结余')
     for work in info['rows']:
         assert 1 <= work['cost'] <= 12
         if work['state'] == '已分派':
             total += work['cost']
         if work['state'] == '暂停':
             assert work['reason'] == 'REGISTRATION_HOLD'
-    assert total + info['metrics'][-1]['value'] == info['capacity']
+    assert total + balance == info['capacity']
 
 
 def test_replay_comparison_reports_finite_out_of_time_loss():

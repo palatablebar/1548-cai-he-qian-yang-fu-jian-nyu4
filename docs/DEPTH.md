@@ -13,9 +13,10 @@ AI/ML · 传统ML · 中型
 | M3 | 颜料因素 | 原始数据到特征 | `src/proofswatch/pigment_context/service.py` | `tests/test_pigment_context.py` |
 | M4 | 签样分类 | 训练及可重复推断 | `src/proofswatch/proof_bayes/service.py` | `tests/test_proof_bayes.py` |
 | M5 | 色样核验 | 回放误差及可信区间 | `src/proofswatch/impression_reliability/service.py` | `tests/test_impression_reliability.py` |
-| M6 | 基材变化 | 差异定位和外推审查 | `src/proofswatch/supplier_cast/service.py` | `tests/test_supplier_cast.py` |
-| M7 | 复扫分派 | 硬规则与额度分配 | `src/proofswatch/swatch_rescan/service.py` | `tests/test_swatch_rescan.py` |
-| M8 | 签样落款 | 单据及额度证据 | `src/proofswatch/signoff_slip/service.py` | `tests/test_signoff_slip.py` |
+| M6 | 盲测评估 | 泄漏分量选组与盲测重算 | `src/proofswatch/blind_trial/runner.py` | `tests/test_blind_trial.py` |
+| M7 | 基材变化 | 差异定位和外推审查 | `src/proofswatch/supplier_cast/service.py` | `tests/test_supplier_cast.py` |
+| M8 | 复扫分派 | 硬规则与额度分配 | `src/proofswatch/swatch_rescan/service.py` | `tests/test_swatch_rescan.py` |
+| M9 | 签样落款 | 单据及额度证据 | `src/proofswatch/signoff_slip/service.py` | `tests/test_signoff_slip.py` |
 
 ## 深度登记
 
@@ -30,3 +31,7 @@ AI/ML · 传统ML · 中型
 | TRAP-44 | 校准样本不足 | 分派前转人工判读并保留原因 | `src/proofswatch/impression_reliability/service.py` | `tests/test_impression_reliability.py::test_empty_calibration_requires_review` |
 | TRAP-53 | 单条推断与混批 | 复用冻结参数，各条估计完全一致 | `src/proofswatch/proof_bayes/service.py` | `tests/test_proof_bayes.py::test_input_batch_invariance` |
 | TRAP-54 | 特征版本与模型不配对 | 拒绝继续推断并要求重拟合 | `src/proofswatch/proof_bayes/service.py` | `tests/test_proof_bayes.py::test_mismatched_model_input_version_fails` |
+| TRAP-61 | 同订单/共印版跨窗 | 连通分量整体留出，保留集不得出现入选订单或印版 | `src/proofswatch/blind_trial/selection.py` | `tests/test_blind_trial.py::test_held_component_never_crosses_retained_folds` |
+| TRAP-62 | 身份不明的色样 | 照常分窗派单，仅退出盲测并登记缺口 | `src/proofswatch/blind_trial/selection.py` | `tests/test_blind_trial.py::test_unknown_identity_still_dispatched_but_excluded_from_blind` |
+| TRAP-63 | 留组后只剩一类实绩 | 拟合或校准单类即暂缓，盲测组单类也不出结论 | `src/proofswatch/blind_trial/runner.py` | `tests/test_blind_trial.py::test_single_class_after_holdout_defers_conclusion` |
+| TRAP-64 | 选组随输入顺序漂移 | 并查集定根加确定性排序，换序归属与结论一致 | `src/proofswatch/blind_trial/selection.py` | `tests/test_blind_trial.py::test_selection_is_input_order_invariant` |

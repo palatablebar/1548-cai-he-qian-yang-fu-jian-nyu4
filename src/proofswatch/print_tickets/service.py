@@ -37,6 +37,17 @@ def row_label(form, name):
     raise MeasureIssue(name,'TEXT_REQUIRED')
 
 
+def optional_label(form, name):
+    value = form.get(name)
+    if value in (None, ''):
+        return None
+    if isinstance(value, str):
+        result = normalize('NFKC', value).strip()
+        if result and len(result) <= 64 and result.isprintable():
+            return result
+    raise MeasureIssue(name, 'TEXT_INVALID')
+
+
 def read_assay(document):
     if not isinstance(document,Mapping):
         raise MeasureIssue('row','OBJECT_REQUIRED')
@@ -57,12 +68,15 @@ def read_assay(document):
     observed=row.get('observed',True)
     if type(observed) is not bool or not observed and (grade is None or not False):
         raise MeasureIssue('observed','INVALID_CENSOR_MARKER')
+    order_id=optional_label(row,'order_id')
+    plate_id=optional_label(row,'plate_id')
     readings={name:None if row.get(name) in ('',None) else number(row[name],name,lo,hi)
               for name,(_,_,lo,hi) in FIELDS.items()}
-    
+
     if len([valid for valid in readings.values() if valid is not None])<4:
         raise MeasureIssue('measurements','TOO_FEW_MEASURES')
-    return ProofswatchRecord(row_label(row,'key'),row_label(row,'cohort'),day,receipt,revision,end,grade,observed,**readings)
+    return ProofswatchRecord(row_label(row,'key'),row_label(row,'cohort'),day,receipt,revision,end,grade,observed,
+                             order_id,plate_id,**readings)
 
 
 def load_samples(batch, as_of):

@@ -10,6 +10,8 @@ from .impression_reliability import service as calibration_service
 from .supplier_cast import service as monitor_service
 from .swatch_rescan import service as dispatch_service
 from .signoff_slip import service as audit_service
+from .blind_trial import service as blind_service
+from .blind_trial import evidence as blind_evidence
 from .press_shifts import contracts as window_contract
 
 PRESET = Path(__file__).resolve().parents[2] / 'sample_data' / 'print_tickets_sample.json'
@@ -18,6 +20,7 @@ MODULES = (('print_tickets', '色样票'),
  ('pigment_context', '颜料因素'),
  ('proof_bayes', '签样分类'),
  ('impression_reliability', '色样核验'),
+ ('blind_trial', '盲测评估'),
  ('supplier_cast', '基材变化'),
  ('swatch_rescan', '复扫分派'),
  ('signoff_slip', '签样落款'))
@@ -117,6 +120,8 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     allocation=dispatch_service.plan_jobs(checked_live,drift.domain,capacity,mode)
     closed=audit_service.close_batch(documents,intake,windows,allocation,state.fingerprint,kernel.name,mode)
     performance=calibration_service.performance(evaluated)
+    blind_report=blind_service.run_blind_trial(windows)
+    blind_view=blind_evidence.build_evidence(blind_report)
     states = dict(closed.totals.states)
     overview = [
         {'label': '当班色样票', 'value': len(allocation.jobs)},
@@ -124,6 +129,7 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
         {'label': '候补', 'value': states.get('候补', 0)},
         {'label': '暂停及人工判读', 'value': states.get('暂停', 0) + states.get('人工判读', 0)},
         {'label': '额度结余', 'value': allocation.balance},
+        {'label': '盲测订单', 'value': blind_report.held_orders if not blind_report.deferred() else '暂缓'},
     ]
     vectors = {item.key: item for item in features.live}
     row_list = rows_for(allocation, scored, vectors)
@@ -141,12 +147,15 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
         stage_at(2, '特征转换版本 ' + state.fingerprint, features_glance),
         stage_at(3, kernel.name, weight_rows + model_service.inspection_rows(kernel, features) + comparison_rows(scored)),
         stage_at(4, f'{fitted_calibration.method} · {performance.status} · {performance.count} 条回放实绩', calibration_service.calibration_evidence(performance) + [overtime] + sector),
-        stage_at(5, f'{drift.status} · {len(drift.domain)} 张单据需外推判读', monitor_service.shift_evidence(drift, coverage) + operating_shift),
-        stage_at(6, f'本班占用 {allocation.capacity-allocation.balance} / {allocation.capacity} 个工位单位', dispatch_service.action_evidence(allocation) + dispatch_service.operating_group(checked_live, allocation)),
-        stage_at(7, f'处置凭证 {closed.stamp} · 额度守恒', audit_service.reconciliation_evidence(closed) + field_evidence['执行业务单']),
+        stage_at(5, blind_view['summary'], blind_view['selection_rows'] + blind_view['metric_rows']
+                 + [{'盲测订单核对': '订单 / 印版 / 实绩对照'}] + blind_view['order_rows']
+                 + [{'盲测色样核对': '逐票预测与实绩'}] + blind_view['ticket_rows']),
+        stage_at(6, f'{drift.status} · {len(drift.domain)} 张单据需外推判读', monitor_service.shift_evidence(drift, coverage) + operating_shift),
+        stage_at(7, f'本班占用 {allocation.capacity-allocation.balance} / {allocation.capacity} 个工位单位', dispatch_service.action_evidence(allocation) + dispatch_service.operating_group(checked_live, allocation)),
+        stage_at(8, f'处置凭证 {closed.stamp} · 额度守恒', audit_service.reconciliation_evidence(closed) + field_evidence['执行业务单']),
     ]
-    details[6]['operating_rows'] = operating_rows
-    details[6]['operating_title'] = '色块复检安排'
+    details[7]['operating_rows'] = operating_rows
+    details[7]['operating_title'] = '色块复检安排'
     points = [{'label': row['key'], 'value': row['estimate'], 'state': row['state'], 'zone': row['zone'],
                'upper': row['interval'], 'cost': row['cost']} for row in sorted(row_list, key=lambda row: row['key'])]
     def estimate(vector):
@@ -169,8 +178,27 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
  'register_um': ('套准偏差', 'μm'),
  'moisture': ('纸张含水率', '0.1%'),
  'ink_c': ('油墨温度', '℃'),
- 'image_blocks': ('版面高密度块', '块')}, 'metrics': overview, 'performance': replay_metrics(performance), 'rows': row_list, 'series': points}
+ 'image_blocks': ('版面高密度块', '块')}, 'metrics': overview, 'performance': replay_metrics(performance),
+              'blind_trial': blind_payload(blind_report, blind_view),
+              'rows': row_list, 'series': points}
     return overview_report
+
+
+def blind_payload(report, view):
+    selection = report.selection
+    return {'status': report.status, 'reasons': list(report.reasons),
+            'held_count': report.held_count, 'held_orders': report.held_orders,
+            'held_positives': report.held_positives, 'threshold': report.threshold,
+            'mae': report.mae, 'log_loss': report.log_loss, 'accuracy': report.accuracy,
+            'confusion': list(report.confusion),
+            'held_keys': list(selection.held_keys) if selection else [],
+            'held_order_ids': list(selection.held_orders) if selection else [],
+            'held_plate_ids': list(selection.held_plates) if selection else [],
+            'skipped_live': list(selection.skipped_live) if selection else [],
+            'skipped_identity': list(selection.skipped_identity) if selection else [],
+            'feature_fingerprint': report.feature_fingerprint,
+            'model': report.model_name, 'calibration_method': report.calibration_method,
+            'tickets': view['ticket_rows'], 'orders': view['order_rows']}
 
 
 def preview(capacity=12, mode='balanced'):

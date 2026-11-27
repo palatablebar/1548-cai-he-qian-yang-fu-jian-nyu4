@@ -7,6 +7,8 @@
   "result_day": 5,
   "outcome": 0.0,
   "observed": true,
+  "order_id": "ORD-H001",
+  "plate_id": "PLT-P001",
   "form": {
     "机台密度": {
       "cyan_milli_od": -30,

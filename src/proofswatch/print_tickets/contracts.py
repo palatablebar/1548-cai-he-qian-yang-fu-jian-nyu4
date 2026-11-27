@@ -26,6 +26,8 @@ class ProofswatchRecord:
     result_day: int | None
     outcome: float | None
     observed: bool
+    order_id: str | None
+    plate_id: str | None
     cyan_shift: float | None
     magenta_shift: float | None
     register_um: float | None
@@ -35,7 +37,12 @@ class ProofswatchRecord:
 
     def signature(self):
         return (self.key, self.cohort, self.day, self.revision, self.result_day, self.outcome, self.observed,
+                self.order_id, self.plate_id,
                 *(getattr(self, key) for key in FIELDS))
+
+    def identified(self):
+        """盲测身份完整：订单与印版均可确认才允许进入盲测。"""
+        return self.order_id is not None and self.plate_id is not None
 
 
 @dataclass(frozen=True, slots=True)
